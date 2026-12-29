@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#071426">
+<title>El Gitarı</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<style>
+:root{color-scheme:dark;--bg:#06101e;--panel:#0c1b30;--line:#1dd8ff;--muted:#9db2cc;--white:#eef7ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#142c48 0%,#071426 58%,#040a13 100%);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--white);min-height:100vh;padding:16px}
+.wrap{max-width:980px;margin:0 auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#08c8ff,#526bff);display:grid;place-items:center;font-size:23px;box-shadow:0 0 24px #10caff55}.brand h1{font-size:20px;margin:0;letter-spacing:.3px}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}.pill{font-size:11px;color:#8aeaff;border:1px solid #1c7192;background:#0a2a3b;padding:7px 10px;border-radius:30px;white-space:nowrap}
+.panel{background:linear-gradient(160deg,#11243b,#091729);border:1px solid #25415f;border-radius:18px;padding:14px;box-shadow:0 18px 55px #0005}.stage{position:relative;overflow:hidden;border-radius:14px;background:#020812;aspect-ratio:16/9;border:1px solid #2c4b69}.stage video{display:none}.stage canvas{display:block;width:100%;height:100%;object-fit:cover}.overlay{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.tag{background:#05111dcc;border:1px solid #33516b;padding:6px 9px;border-radius:20px;font-size:11px;color:#d9f4ff;backdrop-filter:blur(8px)}.centerMessage{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#9bb1ca;font-size:13px;pointer-events:none}.centerMessage b{display:block;color:#e8f8ff;font-size:16px;margin-bottom:6px}
+.actions{display:flex;gap:10px;margin-top:12px}.btn{border:0;border-radius:12px;padding:12px 15px;font-weight:750;font-size:14px;cursor:pointer;flex:1;color:#061321;background:linear-gradient(135deg,#52e2ff,#7a9bff);box-shadow:0 7px 25px #1cd4ff2b}.btn.secondary{background:#17314d;border:1px solid #365777;color:#e7f5ff;box-shadow:none}.btn:disabled{opacity:.45;cursor:default}
+.hint{color:#afc2d8;font-size:12px;line-height:1.45;margin:12px 2px 3px}.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.setting{background:#0a192b;border:1px solid #203b57;border-radius:13px;padding:11px}.setting label{font-size:12px;color:#b8cde2;display:block;margin-bottom:8px}.setting select{width:100%;background:#102840;border:1px solid #365775;color:#f0f8ff;padding:9px;border-radius:9px;font-size:13px}.rangeRow{display:flex;align-items:center;gap:8px}.rangeRow input{width:100%;accent-color:#2dd8ff}.value{font-size:12px;color:#62e3ff;min-width:37px;text-align:right}.footer{font-size:11px;color:#8199b5;text-align:center;margin:13px 4px 0;line-height:1.5}.status{margin-top:10px;color:#a5c0d8;font-size:12px;display:flex;justify-content:space-between;gap:10px}.status strong{color:#65e8ff;font-weight:650}
+@media(max-width:640px){body{padding:10px}.brand h1{font-size:18px}.settings{grid-template-columns:1fr 1fr}.stage{aspect-ratio:4/3}.pill{font-size:10px}.setting:last-child{grid-column:span 2}.actions .btn{padding:12px 8px;font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo">🎸</div><div><h1>EL GİTARI</h1><p>Havada çalınan sanal teller</p></div></div>
+    <div class="pill">KAMERA + EL TAKİBİ</div>
+  </header>
+  <main class="panel">
+    <div class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="view" width="1280" height="720"></canvas>
+      <div class="overlay"><span class="tag" id="handState">Kamera kapalı</span><span class="tag" id="noteState">Nota: —</span></div>
+      <div class="centerMessage" id="welcome"><div><b>🎵 Parmak uçlarında tel oluştur</b>Başparmağınla işaret parmağını birbirine yaklaştır.<br>Aralarında mavi tel belirecek; diğer elinle üzerinden geç.</div></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="startBtn">📷 Kamerayı aç</button>
+      <button class="btn secondary" id="stopBtn" disabled>⏹ Durdur</button>
+    </div>
+    <div class="status"><span id="statusText">Başlamak için kamerayı aç.</span><strong id="handCount">0 el</strong></div>
+    <p class="hint">Nasıl çalınır? Bir elinde başparmağınla işaret parmağını fotoğraftaki gibi yaklaştır. İki parmak ucunun arasında mavi tel belirir. Diğer elinin parmaklarını bu telin üzerinden geçirince gitar sesi çıkar. Parmaklarını biraz açıp kapatarak tel uzunluğunu ve notayı değiştir.</p>
+    <section class="settings">
+      <div class="setting"><label for="stringHand">Tel olan el</label><select id="stringHand"><option value="auto">Otomatik seç</option><option value="Left">Sol el</option><option value="Right">Sağ el</option></select></div>
+      <div class="setting"><label for="span">Nota aralığı</label><div class="rangeRow"><input id="span" type="range" min="12" max="36" step="12" value="24"><span class="value" id="spanVal">2 oktav</span></div></div>
+      <div class="setting"><label for="sensitivity">Tel hassasiyeti</label><div class="rangeRow"><input id="sensitivity" type="range" min="8" max="35" value="18"><span class="value" id="sensVal">18 px</span></div></div>
+      <div class="setting"><label for="volume">Ses seviyesi</label><div class="rangeRow"><input id="volume" type="range" min="0" max="100" value="75"><span class="value" id="volVal">75%</span></div></div>
+      <div class="setting"><label for="pluckFinger">Çalan parmaklar</label><select id="pluckFinger"><option value="all">Hepsi</option><option value="index">İşaret</option><option value="middle">Orta</option><option value="indexmiddle">İşaret + orta</option></select></div>
+      <div class="setting"><label for="tone">Gitar tonu</label><select id="tone"><option value="warm">Yumuşak akustik</option><option value="bright">Parlak tel</option><option value="deep">Kalın tel</option></select></div>
+    </section>
+  </main>
+  <div class="footer">Kamera görüntüsü bu sayfada işlenir. Çalışması için tarayıcıda kamera izni ve internet bağlantısı gerekir (el algılama modeli internetten yüklenir).</div>
+</div>
+<script>
+(() => {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('view');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const welcome = document.getElementById('welcome');
+  const handState = document.getElementById('handState');
+  const noteState = document.getElementById('noteState');
+  const statusText = document.getElementById('statusText');
+  const handCount = document.getElementById('handCount');
+  const stringHandSelect = document.getElementById('stringHand');
+  const spanSlider = document.getElementById('span');
+  const sensitivitySlider = document.getElementById('sensitivity');
+  const volumeSlider = document.getElementById('volume');
+  const pluckFingerSelect = document.getElementById('pluckFinger');
+  const toneSelect = document.getElementById('tone');
+  document.getElementById('spanVal').textContent = '2 oktav';
+  document.getElementById('sensVal').textContent = '18 px';
+  document.getElementById('volVal').textContent = '75%';
+  spanSlider.addEventListener('input',()=>document.getElementById('spanVal').textContent=(Number(spanSlider.value)/12)+' oktav');
+  sensitivitySlider.addEventListener('input',()=>document.getElementById('sensVal').textContent=sensitivitySlider.value+' px');
+  volumeSlider.addEventListener('input',()=>document.getElementById('volVal').textContent=volumeSlider.value+'%');
+
+  let hands = null, stream = null, running = false, audioCtx = null, processingFrame = false;
+  let previousPluckPoints = null;
+  let lastPluck = [0,0,0,0];
+  let litUntil = [0,0,0,0];
+  let latestNote = '—';
+  const tips = [4,8]; // Başparmak ve işaret parmağı uçları
+  const noteNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const pointSegmentDistance=(p,a,b)=>{
+    const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
+    const t=den?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/den,0,1):0;
+    return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+  };
+  const orient=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const intersects=(a,b,c,d)=>{
+    const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+    return ((o1>0&&o2<0)||(o1<0&&o2>0))&&((o3>0&&o4<0)||(o3<0&&o4>0));
+  };
+  const segmentDistance=(a,b,c,d)=>intersects(a,b,c,d)?0:Math.min(pointSegmentDistance(a,c,d),pointSegmentDistance(b,c,d),pointSegmentDistance(c,a,b),pointSegmentDistance(d,a,b));
+  function noteForLength(lengthPx){
+    const t=clamp((lengthPx-24)/145,0,1);
+    const range=Number(spanSlider.value);
+    const midi=Math.round(84-t*range);
+    const freq=440*Math.pow(2,(midi-69)/12);
+    return {midi,freq,name:noteNames[(midi%12+12)%12]+(Math.floor(midi/12)-1)};
+  }
+  function makePluck(freq, volume, kind){
+    if(!audioCtx) return;
+    const sampleRate=audioCtx.sampleRate;
+    const seconds=kind==='deep'?2.2:1.65;
+    const length=Math.floor(sampleRate*seconds);
+    const buffer=audioCtx.createBuffer(1,length,sampleRate);
+    const data=buffer.getChannelData(0);
+    const delay=Math.max(2,Math.round(sampleRate/freq));
+    const ring=new Float32Array(delay);
+    for(let i=0;i<delay;i++) ring[i]=(Math.random()*2-1);
+    let idx=0;
+    const damping=kind==='bright'?0.997:(kind==='deep'?0.988:0.993);
+    for(let i=0;i<length;i++){
+      const next=(idx+1)%delay;
+      const v=0.5*(ring[idx]+ring[next])*damping;
+      ring[idx]=v;
+      data[i]=v;
+      idx=next;
+    }
+    const source=audioCtx.createBufferSource();
+    source.buffer=buffer;
+    const filter=audioCtx.createBiquadFilter();
+    filter.type='lowpass';
+    filter.frequency.value=kind==='bright'?6500:(kind==='deep'?2200:4200);
+    const gain=audioCtx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.001,volume),audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+seconds);
+    source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);
+    source.start();source.stop(audioCtx.currentTime+seconds);
+  }
+  function playString(index, length){
+    const n=noteForLength(length);
+    const vol=Number(volumeSlider.value)/100;
+    if(vol>0) makePluck(n.freq,vol*0.42,toneSelect.value);
+    latestNote=n.name;
+    noteState.textContent='Nota: '+n.name;
+    litUntil[index]=performance.now()+170;
+    lastPluck[index]=performance.now();
+  }
+  function handChoice(results){
+    const lm=results.multiHandLandmarks||[];
+    const handed=results.multiHandedness||[];
+    if(lm.length===0)return null;
+    const wanted=stringHandSelect.value;
+    let idx=0;
+    if(wanted!=='auto'){
+      const found=handed.findIndex(h=>h&&h.label===wanted);
+      if(found>=0) idx=found;
+    } else if(lm.length>1){
+      // Choose the more open/spread hand as the string hand.
+      let best=-1;
+      lm.forEach((hand,i)=>{
+        const span=dist(hand[4],hand[20])+dist(hand[8],hand[20])+dist(hand[4],hand[8]);
+        if(span>best){best=span;idx=i;}
+      });
+    }
+    return {string:lm[idx],pluck:lm.length>1?lm[1-idx]:null,label:handed[idx]?.label||'el'};
+  }
+  function allowedTips(){
+    const mode=pluckFingerSelect.value;
+    if(mode==='index')return [8];
+    if(mode==='middle')return [12];
+    if(mode==='indexmiddle')return [8,12];
+    return [4,8,12,16,20];
+  }
+  function drawResults(results){
+    const w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+    if(results.image){ctx.save();ctx.translate(w,0);ctx.scale(-1,1);ctx.drawImage(results.image,0,0,w,h);ctx.restore();}
+    const chosen=handChoice(results);
+    const count=(results.multiHandLandmarks||[]).length;
+    handCount.textContent=count+' el';
+    if(!chosen){
+      handState.textContent='El bekleniyor';
+      statusText.textContent='İki elini de kameranın içine getir.';
+      previousPluckPoints=null;
+      return;
+    }
+    const toPx=p=>({x:(1-p.x)*w,y:p.y*h});
+    const thumb=chosen.string[4], indexFinger=chosen.string[8];
+    const pinchLength=dist(thumb,indexFinger);
+    const palmWidth=Math.max(0.001,dist(chosen.string[5],chosen.string[17]));
+    const isPinched=pinchLength/palmWidth<0.72;
+    const segments=[];
+    if(isPinched){
+      const a=toPx(thumb), b=toPx(indexFinger);
+      const len=Math.hypot(b.x-a.x,b.y-a.y);
+      segments.push({a,b,len,note:noteForLength(len)});
+    }
+    // Draw a subtle hand skeleton and finger joints.
+    const all=results.multiHandLandmarks||[];
+    all.forEach((hand,hi)=>{
+      ctx.save();ctx.lineWidth=2;ctx.strokeStyle=hi===0?'#9bd9ff88':'#ffdd9988';
+      const edges=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+      for(const [a,b] of edges){const p=toPx(hand[a]),q=toPx(hand[b]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}
+      ctx.restore();
+    });
+    const now=performance.now();
+    segments.forEach((s,i)=>{
+      const hot=litUntil[i]>now;
+      ctx.save();ctx.lineCap='round';ctx.shadowColor='#13d9ff';ctx.shadowBlur=hot?28:13;
+      ctx.strokeStyle=hot?'#e7fcff':'#20cfff';ctx.lineWidth=hot?7:4;
+      ctx.beginPath();ctx.moveTo(s.a.x,s.a.y);ctx.lineTo(s.b.x,s.b.y);ctx.stroke();ctx.restore();
+      const mx=(s.a.x+s.b.x)/2,my=(s.a.y+s.b.y)/2;
+      ctx.save();ctx.fillStyle='#031321d9';ctx.strokeStyle='#5ae7ff';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.roundRect(mx-22,my-13,44,25,8);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#dffaff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.note.name,mx,my);ctx.restore();
+      [s.a,s.b].forEach(p=>{ctx.beginPath();ctx.fillStyle='#e7fbff';ctx.shadowColor='#21d9ff';ctx.shadowBlur=12;ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;});
+    });
+    if(chosen.pluck && segments.length){
+      const current={};
+      const pxTips=allowedTips().map(i=>({id:i,p:toPx(chosen.pluck[i])}));
+      const hitRadius=Number(sensitivitySlider.value);
+      for(let si=0;si<segments.length;si++){
+        const seg=segments[si];
+        for(const t of pxTips){
+          const prev=previousPluckPoints&&previousPluckPoints[t.id];
+          const key=t.id;
+          current[key]=t.p;
+          if(prev){
+            const movement=dist(prev,t.p);
+            const pathDistance=segmentDistance(prev,t.p,seg.a,seg.b);
+            if(movement>7 && pathDistance<hitRadius && now-lastPluck[si]>135){
+              playString(si,seg.len);
+              break;
+            }
+          }
+        }
+      }
+      previousPluckPoints={};
+      pxTips.forEach(t=>{previousPluckPoints[t.id]=t.p;});
+      // Mark the active plucking fingertips.
+      pxTips.forEach(t=>{ctx.beginPath();ctx.fillStyle='#ffcf70';ctx.shadowColor='#ffb84b';ctx.shadowBlur=15;ctx.arc(t.p.x,t.p.y,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;});
+      handState.textContent='Tel hazır · 2 el';
+      statusText.textContent='Diğer elinin parmağıyla mavi teli kes.';
+    } else {
+      previousPluckPoints=null;
+      if(!isPinched){handState.textContent='Parmaklarını yaklaştır';statusText.textContent='Başparmak ve işaret parmağını birbirine yaklaştırınca tel belirecek.';}
+      else {handState.textContent='Tel hazır';statusText.textContent='Ses için diğer elini de kameraya göster.';}
+    }
+  }
+  async function start(){
+    try{
+      startBtn.disabled=true;statusText.textContent='Kamera açılıyor…';
+      audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==='suspended') await audioCtx.resume();
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Bu tarayıcı kamerayı bu dosyadan açamıyor. HTTPS üzerinden açılması gerekir.');
+      stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
+      video.srcObject=stream;await video.play();
+      if(!window.Hands) throw new Error('El algılama kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.');
+      hands=new Hands({locateFile:file=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+      hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:0.62,minTrackingConfidence:0.58});
+      hands.onResults(drawResults);
+      running=true;
+      const processFrame=async()=>{
+        if(!running) return;
+        if(video.readyState>=2 && !processingFrame){
+          processingFrame=true;
+          try{await hands.send({image:video});}catch(e){console.warn('El takibi:',e);}
+          processingFrame=false;
+        }
+        if(running) requestAnimationFrame(processFrame);
+      };
+      requestAnimationFrame(processFrame);
+      welcome.style.display='none';startBtn.textContent='🎸 Kamera açık';stopBtn.disabled=false;
+    }catch(err){
+      console.error(err);statusText.textContent='Açılamadı: '+(err.message||err);
+      startBtn.disabled=false;startBtn.textContent='📷 Tekrar dene';
+      if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    }
+  }
+  function stop(){
+    running=false;
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    if(hands&&hands.close){hands.close();hands=null;}
+    video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
+    welcome.style.display='grid';handState.textContent='Kamera kapalı';noteState.textContent='Nota: —';statusText.textContent='Kamera durduruldu.';handCount.textContent='0 el';
+    startBtn.disabled=false;startBtn.textContent='📷 Kamerayı aç';stopBtn.disabled=true;previousPluckPoints=null;
+  }
+  startBtn.addEventListener('click',start);stopBtn.addEventListener('click',stop);
+  window.addEventListener('pagehide',stop);
+  ctx.fillStyle='#06101e';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#b4c9dc';ctx.font='26px system-ui';ctx.textAlign='center';ctx.fillText('EL GİTARI',canvas.width/2,canvas.height/2);
+})();
+</script>
+</body>
+</html>
